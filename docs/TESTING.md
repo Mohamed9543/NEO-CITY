@@ -2,7 +2,7 @@
 
 | Command | Covers | Needs |
 |---|---|---|
-| `npm test -w backend` | 53 tests: sign-in, sessions, roles on every route, city model, API, simulations, live channel, AI providers | MongoDB |
+| `npm test -w backend` | 57 tests: sign-in, sessions, roles on every route, city model, API, simulations, live channel, AI providers | MongoDB |
 | `npm test -w frontend` | 20 tests: API client, 3D generators and vehicles, components | Nothing |
 | `npm run test:sim` | 36 tests: conservation, reproducibility, direction of effects, service protocol | Python environment |
 | `npm run test:e2e` | 21 browser tests of the production build: visitor and staff journeys, two-step sign-in, adding a building at tablet width, no-WebGL mode, accessibility of 12 pages | MongoDB, Python, a browser |

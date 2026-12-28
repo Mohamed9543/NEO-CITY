@@ -9,9 +9,9 @@ COPY infrastructure/nginx/security-headers.conf infrastructure/nginx/
 COPY frontend frontend
 RUN npm run build --workspace frontend
 
-FROM nginxinc/nginx-unprivileged:1.29-alpine
-USER root
-RUN apk add --no-cache openssl && mkdir -p /etc/nginx/certs && chown 101:101 /etc/nginx/certs
+# The official image: security fixes reach it weeks before the "unprivileged" variant. It still runs as user 101.
+FROM nginx:1.30-alpine
+RUN apk upgrade --no-cache && apk add --no-cache openssl && mkdir -p /etc/nginx/certs && chown 101:101 /etc/nginx/certs
 COPY infrastructure/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY infrastructure/nginx/security-headers.conf /etc/nginx/security-headers.conf
 COPY --chmod=755 infrastructure/nginx/prepare.sh /docker-entrypoint.d/05-prepare.sh

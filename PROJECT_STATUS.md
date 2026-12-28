@@ -6,12 +6,13 @@
 
 | Check | Result |
 |---|---|
-| API tests | 53 of 53 passed |
+| API tests | 57 of 57 passed |
 | Web tests | 20 of 20 passed |
 | Simulation tests | 36 of 36 passed |
 | Browser tests, production build | 21 of 21 passed |
 | Visual check: every page at 768 px, main pages at 390, 1024, 1280 and 1920 px | Done, 28 December |
 | `npm audit`, `pip-audit` | No known vulnerabilities |
+| Security scan (Semgrep, Grype, manual review) | 6 confirmed weaknesses, all fixed 28 December (docs/SECURITY.md) |
 | 3D frame time at High | 13.9 ms on Intel UHD, 5.2 ms on RTX 2050 |
 | Production mode of the API, by hand | Passed, see docs/SECURITY.md |
 | Containers: build, cold start, HTTPS, browser check, isolation | Passed, 28 December |
@@ -21,7 +22,7 @@
 
 1. The containers were not tried on a public server, with a real certificate or with email delivery.
 2. **CI has never run.** The project is in a local Git repository with no remote.
-3. No static analysis scan and no external penetration test.
+3. No external penetration test. Extra hardening that the scan suggested is open (docs/SECURITY.md, known limits).
 4. Error tracking is not connected. Distance-based LOD is not implemented (docs/DECISIONS.md, 10).
 5. Run one API instance only (docs/ARCHITECTURE.md, Scaling).
 

@@ -46,10 +46,15 @@ export async function startSession(req, res, user) {
   return session;
 }
 
-export async function rotateSession(req, res) {
+function readRefreshCookie(req) {
   const [sessionId, secret] = String(req.cookies?.nc_rt ?? '').split('.');
-  if (!secret || !/^[0-9a-f]{24}$/.test(sessionId)) throw unauthorized();
-  const presented = sha256(secret);
+  return secret && /^[0-9a-f]{24}$/.test(sessionId) ? { sessionId, presented: sha256(secret) } : null;
+}
+
+export async function rotateSession(req, res) {
+  const cookies = readRefreshCookie(req);
+  if (!cookies) throw unauthorized();
+  const { sessionId, presented } = cookies;
   const next = randomToken();
   // Atomic compare-and-swap: only one caller can spend a refresh token.
   const session = await Session.findOneAndUpdate(
@@ -90,6 +95,15 @@ export async function resolveSession(accessToken) {
   ]);
   if (!session || !user || user.status !== 'active') throw unauthorized('Your session has ended. Sign in again.', 'SESSION_ENDED');
   return { session, user };
+}
+
+// Works after the access cookie has expired, but only for a caller who holds the refresh secret.
+export async function endSession(req, res) {
+  const current = await resolveSession(req.cookies?.nc_at).catch(() => null);
+  const refresh = readRefreshCookie(req);
+  if (current) await revokeSessions({ _id: current.session._id }, 'logout');
+  else if (refresh) await revokeSessions({ _id: refresh.sessionId, $or: [{ refreshHash: refresh.presented }, { previousHash: refresh.presented }] }, 'logout');
+  clearCookies(res);
 }
 
 const listeners = new Set();

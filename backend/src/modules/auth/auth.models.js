@@ -20,5 +20,13 @@ const authTokenSchema = new mongoose.Schema({
   expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
 }, { timestamps: true });
 
+// Password attempts per 15-minute window; the id names the account, address and window (see attempts.js).
+const loginAttemptSchema = new mongoose.Schema({
+  _id: String,
+  count: { type: Number, default: 0 },
+  expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
+}, { versionKey: false });
+
 export const Session = mongoose.model('Session', sessionSchema);
 export const AuthToken = mongoose.model('AuthToken', authTokenSchema);
+export const LoginAttempt = mongoose.model('LoginAttempt', loginAttemptSchema);

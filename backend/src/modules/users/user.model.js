@@ -12,8 +12,6 @@ const userSchema = new mongoose.Schema({
   isDemo: { type: Boolean, default: false },
   emailVerifiedAt: Date,
   lastLoginAt: Date,
-  failedLogins: { type: Number, default: 0, select: false },
-  lockedUntil: { type: Date, select: false },
   mfa: {
     enabled: { type: Boolean, default: false },
     secret: { type: String, select: false },

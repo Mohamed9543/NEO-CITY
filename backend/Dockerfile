@@ -7,6 +7,7 @@ COPY frontend/package.json frontend/
 RUN npm ci --omit=dev --workspace backend --no-audit --no-fund
 
 FROM node:24-alpine
+RUN apk upgrade --no-cache
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4100
 WORKDIR /app/backend
 COPY --from=dependencies /app/node_modules /app/node_modules

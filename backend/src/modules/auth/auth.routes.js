@@ -8,11 +8,13 @@ import { audit } from '../administration/audit.model.js';
 import { presentUser } from '../users/user.model.js';
 import { Session } from './auth.models.js';
 import * as service from './auth.service.js';
-import { clearCookies, resolveSession, revokeSessions, rotateSession } from './tokens.js';
+import { endSession, revokeSessions, rotateSession } from './tokens.js';
 
 const token = z.string().min(20).max(100);
 const currentPassword = z.string().min(1, 'Enter your password.').max(128);
 const me = (user) => ({ user: { ...presentUser(user), permissions: ROLE_PERMISSIONS[user.role] } });
+// Demo visitors share one account, so each of them sees only the session they are using.
+const ownSessions = (req) => ({ user: req.user._id, ...(req.user.isDemo && { _id: req.session._id }) });
 const slow = { max: 10, minutes: 1 };
 
 export default defineRoutes('/auth', 'Authentication', [
@@ -21,31 +23,22 @@ export default defineRoutes('/auth', 'Authentication', [
   { method: 'post', path: '/login', public: true, limit: slow, summary: 'Sign in', body: z.object({ email, password: currentPassword, code: z.string().trim().max(20).optional() }), handler: async (req, res) => me(await service.login(req, res, req.input.body)) },
   { method: 'post', path: '/demo', public: true, limit: slow, summary: 'Start a read-only demo session', handler: async (req, res) => me(await service.demoLogin(req, res)) },
   { method: 'post', path: '/refresh', public: true, limit: { max: 60 }, summary: 'Rotate the refresh token', handler: async (req, res) => { await rotateSession(req, res); return null; } },
-  {
-    method: 'post', path: '/logout', public: true, limit: { max: 30 }, summary: 'End the current session',
-    handler: async (req, res) => {
-      const current = await resolveSession(req.cookies?.nc_at).catch(() => null);
-      const id = current?.session._id ?? String(req.cookies?.nc_rt ?? '').match(/^[0-9a-f]{24}(?=\.)/)?.[0];
-      if (id) await revokeSessions({ _id: id }, 'logout');
-      clearCookies(res);
-      return null;
-    },
-  },
-  { method: 'post', path: '/forgot-password', public: true, limit: { max: 5, minutes: 10 }, status: 202, summary: 'Request a reset link', body: z.object({ email }), handler: async (req) => { await service.requestReset(req.input.body.email); return { message: 'If that account exists, a reset link is on its way.' }; } },
+  { method: 'post', path: '/logout', public: true, limit: { max: 30 }, summary: 'End the current session', handler: async (req, res) => { await endSession(req, res); return null; } },
+  { method: 'post', path: '/forgot-password', public: true, limit: { max: 5, minutes: 10 }, status: 202, summary: 'Request a reset link', body: z.object({ email }), handler: (req) => { service.requestReset(req.input.body.email); return { message: 'If that account exists, a reset link is on its way.' }; } },
   { method: 'post', path: '/reset-password', public: true, limit: slow, summary: 'Set a new password with a reset token', body: z.object({ token, password }), handler: async (req) => { await service.resetPassword(req, req.input.body); return null; } },
   { method: 'post', path: '/verify-email', public: true, limit: slow, summary: 'Confirm an email address', body: z.object({ token }), handler: async (req) => { await service.verifyEmail(req.input.body.token); return null; } },
   { method: 'get', path: '/me', authenticated: true, summary: 'Current user and permissions', handler: (req) => me(req.user) },
   {
     method: 'get', path: '/sessions', authenticated: true, summary: 'Active sessions',
     handler: async (req) => {
-      const sessions = await Session.find({ user: req.user._id, revokedAt: null, expiresAt: { $gt: new Date() } }).sort({ lastSeenAt: -1 }).limit(50).lean();
+      const sessions = await Session.find({ ...ownSessions(req), revokedAt: null, expiresAt: { $gt: new Date() } }).sort({ lastSeenAt: -1 }).limit(50).lean();
       return sessions.map((s) => ({ id: String(s._id), userAgent: s.userAgent, ip: s.ip, createdAt: s.createdAt, lastSeenAt: s.lastSeenAt, current: String(s._id) === String(req.session._id) }));
     },
   },
   {
     method: 'delete', path: '/sessions/:id', authenticated: true, summary: 'Revoke one of your sessions', params: idParams,
     handler: async (req) => {
-      const count = await revokeSessions({ _id: req.input.params.id, user: req.user._id }, 'revoked-by-user');
+      const count = await revokeSessions({ $and: [{ _id: req.input.params.id }, ownSessions(req)] }, 'revoked-by-user');
       if (!count) throw notFound('Session');
       await audit(req, 'auth.session_revoked', req.input.params.id);
       return null;

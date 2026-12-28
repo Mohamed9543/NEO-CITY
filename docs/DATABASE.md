@@ -11,6 +11,7 @@ MongoDB through Mongoose. Collections by purpose:
 | `alerts`, `notifications` | Incidents, and what each person was told | Alerts stay; notifications 30 days |
 | `reports`, `aiconversations` | Stored reports and each person's conversations | Until deleted |
 | `users`, `sessions`, `authtokens` | People and access | Sessions and tokens expire on their own |
+| `loginattempts` | Password attempts, under a hash of email and address | 15 minutes |
 | `auditlogs` | Who changed what | 400 days |
 
 MongoDB TTL indexes do the expiry, so nothing depends on a job running.
