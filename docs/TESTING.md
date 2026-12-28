@@ -29,7 +29,7 @@ npm audit
 simulation-service/.venv/Scripts/pip-audit -r simulation-service/requirements.txt
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of this except the 3D measurement, and also builds and starts the containers. It has not run yet, because the project is not on GitHub.
+CI (`.github/workflows/ci.yml`) runs all of this except the 3D measurement, and also builds and starts the containers. Failing browser tests are named on the run's page. To repeat its conditions here (no graphics card, one test at a time), set `CI=1` and run `npm run test:e2e`.
 
 ## A lesson worth keeping
 
