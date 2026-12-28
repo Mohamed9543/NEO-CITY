@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/test-results
+**/playwright-report
+.env
+.env.*
+!.env.example
+.git
+.claude
+backend/.outbox
+backups
+docs

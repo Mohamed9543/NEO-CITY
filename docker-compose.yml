@@ -1,0 +1,110 @@
+# docker compose up --build -d     then open https://localhost:8443
+# Secrets come from .env (node scripts/setup-env.mjs). Only the web container publishes ports.
+name: neo-city
+
+x-hardened: &hardened
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+
+x-api: &api
+  image: neo-city-api
+  env_file: .env
+  environment: &api-environment
+    NODE_ENV: production
+    HOST: 0.0.0.0
+    PORT: "4100"
+    TRUST_PROXY: "1"
+    COOKIE_SECURE: "true"
+    APP_URL: ${PUBLIC_URL:-https://localhost:8443}
+    CORS_ORIGINS: ${PUBLIC_URL:-https://localhost:8443}
+    MONGO_URI: mongodb://neocity:${MONGO_ROOT_PASSWORD:?run node scripts/setup-env.mjs}@mongo:27017/neocity?authSource=admin
+    REDIS_URL: redis://:${REDIS_PASSWORD:?run node scripts/setup-env.mjs}@redis:6379
+    SIM_SERVICE_URL: http://simulation:8100
+
+services:
+  web:
+    <<: *hardened
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    image: neo-city-web
+    environment: { PUBLIC_URL: "${PUBLIC_URL:-https://localhost:8443}" }
+    ports: ["${HTTP_PORT:-8080}:8080", "${HTTPS_PORT:-8443}:8443"]
+    volumes: ["certificates:/etc/nginx/certs"] # or mount a folder with tls.crt and tls.key
+    networks: [edge]
+    depends_on: { api: { condition: service_healthy } }
+    deploy: { resources: { limits: { cpus: "0.5", memory: 128M } } }
+
+  api:
+    <<: [*hardened, *api]
+    build: { context: ., dockerfile: backend/Dockerfile }
+    networks: [edge, internal]
+    stop_grace_period: 15s
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      simulation: { condition: service_healthy }
+    deploy: { resources: { limits: { cpus: "1.5", memory: 768M } } }
+
+  # Creates the city and the first administrator once. Does nothing when they exist.
+  seed:
+    <<: [*hardened, *api]
+    pull_policy: never # the api service builds this image
+    restart: "no"
+    command: ["node", "src/seed/run.js"]
+    healthcheck: { disable: true }
+    networks: [internal]
+    depends_on: { mongo: { condition: service_healthy }, redis: { condition: service_healthy }, simulation: { condition: service_healthy } }
+
+  simulation:
+    <<: *hardened
+    build: simulation-service
+    image: neo-city-simulation
+    environment: { SIM_SERVICE_TOKEN: "${SIM_SERVICE_TOKEN:?run node scripts/setup-env.mjs}", OPENBLAS_NUM_THREADS: "1" }
+    networks: [internal]
+    deploy: { resources: { limits: { cpus: "2", memory: 1G } } }
+
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment: { MONGO_INITDB_ROOT_USERNAME: neocity, MONGO_INITDB_ROOT_PASSWORD: "${MONGO_ROOT_PASSWORD:?run node scripts/setup-env.mjs}" }
+    command: ["--wiredTigerCacheSizeGB", "0.5", "--quiet"]
+    volumes: ["mongo-data:/data/db"]
+    networks: [internal]
+    healthcheck: { test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"], interval: 10s, timeout: 8s, retries: 10, start_period: 30s }
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+    deploy: { resources: { limits: { cpus: "1.5", memory: 1G } } }
+
+  redis:
+    <<: *hardened
+    image: redis:8-alpine
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD:?run node scripts/setup-env.mjs}" }
+    # Limits and cache only, so nothing is written to disk.
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly no --maxmemory 96mb --maxmemory-policy volatile-lru"]
+    user: redis
+    networks: [internal]
+    healthcheck: { test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"], interval: 10s, timeout: 4s, retries: 6 }
+    deploy: { resources: { limits: { cpus: "0.5", memory: 160M } } }
+
+  # docker compose --profile backup up -d
+  backup:
+    image: mongo:8.0
+    profiles: [backup]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["sh", "/backup.sh"]
+    environment: { MONGO_URI: "mongodb://neocity:${MONGO_ROOT_PASSWORD}@mongo:27017/neocity?authSource=admin", BACKUP_KEEP: "${BACKUP_KEEP:-14}" }
+    volumes: ["./infrastructure/backup/backup.sh:/backup.sh:ro", "./backups:/backups"]
+    networks: [internal]
+    depends_on: { mongo: { condition: service_healthy } }
+
+networks:
+  edge: {}
+  internal: { internal: true } # no route to the internet, no published ports
+
+volumes:
+  mongo-data: {}
+  certificates: {}

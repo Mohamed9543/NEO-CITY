@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+
+/* static: chart and map colours are read from JavaScript, where Tailwind cannot see them. */
+@theme static {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
+  --color-bg: #070b14;
+  --color-panel: #0b1220;
+  --color-surface: #111b2a;
+  --color-raised: #172438;
+  --color-line: #1c293b;
+  --color-line-strong: #30425b;
+  --color-text: #f4f7fc;
+  --color-muted: #94a6bd;
+  --color-primary: #00d4ff;
+  --color-secondary: #397bff;
+  --color-ai: #9b7cff;
+  --color-success: #26d99b;
+  --color-warning: #ffb547;
+  --color-danger: #ff5268;
+  /* Chart series. The brand accents are too close in lightness for colour-blind readers, so these are validated steps of the same hues. */
+  --color-series-1: #0fa3c4;
+  --color-series-2: #c2821a;
+  --color-series-3: #8b6cf0;
+  --color-series-4: #1fa57a;
+  --color-series-5: #4c82f7;
+  --color-series-6: #d9577f;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 2rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.65), 0 2px 6px rgb(0 0 0 / 0.4);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-fade: fade 160ms var(--ease-out);
+  --animate-pop: pop 160ms var(--ease-out);
+  --animate-sheet: sheet 260ms var(--ease-out);
+  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+  @keyframes sheet { from { opacity: 0; transform: translateX(24px); } }
+  @keyframes skeleton { 50% { opacity: 0.45; } }
+}
+
+@layer base {
+  * { border-color: var(--color-line); }
+  html { background: var(--color-bg); color: var(--color-text); scrollbar-color: var(--color-line-strong) transparent; scrollbar-width: thin; }
+  body { font-size: var(--text-base); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), [role='button'], select, summary { cursor: pointer; }
+  ::selection { background: rgb(0 212 255 / 0.28); }
+  :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  ::placeholder { color: var(--color-muted); opacity: 1; }
+  input, textarea { caret-color: var(--color-primary); }
+}
+
+@utility num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+}
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }

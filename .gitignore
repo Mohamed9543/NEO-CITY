@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+.env.*
+!.env.example
+.outbox/
+coverage/
+playwright-report/
+test-results/
+*.log
+backups/
+.DS_Store
