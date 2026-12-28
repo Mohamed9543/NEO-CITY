@@ -31,10 +31,11 @@ test('an analyst runs a traffic scenario, controls it, and exports a report', as
 
 test('a city administrator closes a road and the traffic model reacts', async ({ page }) => {
   await signIn(page, 'cityadmin');
+  await send(page, 'patch', '/roads/RD-020', { status: 'open' }); // a failed try may have left it closed
   const before = (await (await page.request.get('/api/v1/roads/RD-020')).json()).data;
   await page.goto('/app/infrastructure?type=road&edit=RD-020');
   const drawer = page.getByRole('dialog');
-  await expect(drawer.getByRole('heading', { name: 'Edit' })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: 'Edit', exact: true })).toBeVisible();
   await pick(page, 'Status', 'Closed').catch(() => pick(drawer, 'Status', 'Closed'));
   await drawer.getByRole('button', { name: 'Save changes' }).click();
   await expect(drawer.getByText('Closed').first()).toBeVisible();

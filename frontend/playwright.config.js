@@ -11,7 +11,7 @@ const server = (command, port, path, cwd) => ({ command, url: `http://127.0.0.1:
 
 export default defineConfig({
   testDir: 'e2e', timeout: 60e3, expect: { timeout: 12e3 }, workers: process.env.CI ? 1 : 4, retries: process.env.CI ? 1 : 0, forbidOnly: Boolean(process.env.CI),
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [['list'], ['html', { open: 'never' }], ...(process.env.CI ? [['github']] : [])], // names each failure on the run's page
   use: {
     baseURL: url, viewport: { width: 1440, height: 900 }, trace: 'retain-on-failure', screenshot: 'only-on-failure',
     // CHROME_PATH uses a browser that is already installed instead of `npx playwright install chromium`.
